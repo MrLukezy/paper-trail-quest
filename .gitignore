@@ -1,0 +1,17 @@
+# deps / build output
+node_modules/
+.pnpm-store/
+
+# local capture + logs
+_shots/
+logs/
+*.log
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# local test harness that lives outside the repo
+_ptq_test/

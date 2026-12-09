@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>纸径 · Papertrail Quest</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --cream: #f4e9cf;
+    --ink: #3a2a20;
+    --ink-soft: #5a3a28;
+    --red: #b8392e;
+    --gold: #ffc45a;
+    --amber: #e2b04a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1d15; color: var(--ink); font-family: var(--serif); -webkit-font-smoothing: antialiased; }
+  body { user-select: none; -webkit-user-select: none; touch-action: none; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: crosshair; }
+  #lost { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; background: #2a1d15; color: var(--cream); font-size: 18px; line-height: 1.7; text-align: center; z-index: 50; }
+
+  kbd {
+    display: inline-block; min-width: 1.5em; padding: 0 .38em; margin: 0 .1em;
+    font: 600 .82em/1.55 var(--serif); text-align: center; color: var(--ink);
+    background: var(--cream); border: 1px solid rgba(90, 58, 40, .55); border-bottom-width: 2px; border-radius: 4px;
+  }
+
+  /* ---------- paper tags ---------- */
+  #ui { position: fixed; inset: 0; pointer-events: none; }
+  #hud { opacity: 0; transition: opacity .7s ease; }
+  #hud.on { opacity: 1; }
+  .tag {
+    position: absolute; padding: 7px 13px 8px; font-size: 16px; letter-spacing: .04em; white-space: nowrap;
+    background: linear-gradient(180deg, #fbf3df, #efe0bd);
+    border: 1px solid rgba(90, 58, 40, .35);
+    box-shadow: 0 1px 0 #fff inset, 2px 3px 0 rgba(58, 42, 32, .28), 0 10px 22px rgba(40, 24, 12, .22);
+  }
+  .tag::before {                      /* the tack */
+    content: ""; position: absolute; left: 50%; top: -5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff9d8a, var(--red) 60%, #7c241c);
+    box-shadow: 0 1px 2px rgba(40, 20, 10, .5);
+  }
+  #hudHearts { left: 18px; top: 18px; transform: rotate(-1.6deg); padding: 8px 12px 7px; }
+  #hudHearts i { display: block; width: 23px; height: 21px; }
+  #hudHearts svg { display: block; width: 100%; height: 100%; }
+  #hudHearts .on svg { fill: var(--red); filter: drop-shadow(0 1px 0 rgba(90, 30, 22, .5)); }
+  #hudHearts .off svg { fill: none; stroke: rgba(90, 58, 40, .42); stroke-width: 1.6; stroke-dasharray: 3 2.4; }
+  #hudLanterns { left: 18px; top: 62px; transform: rotate(1.1deg); }
+  #hudLanterns svg { width: 15px; height: 20px; fill: var(--amber); stroke: var(--ink-soft); stroke-width: 1.2; }
+  #hudLanterns b { font-size: 19px; }
+  #hudLanterns span { font-size: 14px; opacity: .7; }
+  #hudWave { left: 50%; top: 18px; transform: translateX(-50%) rotate(-.6deg); text-align: center; min-width: 108px; }
+  #hudWave b { display: block; font-size: 18px; font-weight: 600; }
+  #hudWave span { display: block; font-size: 12px; opacity: .65; letter-spacing: .14em; }
+  #hudWave:empty, #hudScore:empty { display: none; }
+  #hudWave:not(.on), #hudScore:not(.on) { display: none; }
+  #hudScore { right: 18px; top: 18px; transform: rotate(1.4deg); font-variant-numeric: tabular-nums; font-size: 17px; min-width: 64px; text-align: center; }
+
+  #boss { position: absolute; left: 50%; bottom: 74px; width: min(560px, 76vw); transform: translateX(-50%); opacity: 0; transition: opacity .5s ease; text-align: center; }
+  #boss.on { opacity: 1; }
+  #bossName { font-size: 15px; letter-spacing: .16em; color: var(--cream); text-shadow: 0 1px 3px rgba(20, 10, 4, .9); margin-bottom: 6px; }
+  #bossBar { height: 13px; padding: 2px; background: #efe0bd; border: 1px solid rgba(58, 42, 32, .6); box-shadow: 2px 3px 0 rgba(30, 18, 10, .4); }
+  #bossFill { height: 100%; background: linear-gradient(90deg, #7a2e2a, #b8392e 55%, #c8552a); transform-origin: left center; transition: transform .16s ease-out; }
+
+  #prompt {
+    position: absolute; left: 50%; bottom: 22%; transform: translate(-50%, 8px); padding: 6px 14px 7px; font-size: 16px;
+    background: rgba(251, 246, 234, .94); border: 1px solid rgba(90, 58, 40, .4); box-shadow: 2px 3px 0 rgba(58, 42, 32, .3);
+    opacity: 0; transition: opacity .18s ease, transform .18s ease;
+  }
+  #prompt.on { opacity: 1; transform: translate(-50%, 0); }
+  #toast {
+    position: absolute; left: 50%; top: 84px; transform: translate(-50%, -6px); max-width: min(620px, 86vw); padding: 8px 18px 9px;
+    font-size: 17px; line-height: 1.5; text-align: center; color: var(--cream);
+    background: rgba(58, 42, 32, .82); border: 1px solid rgba(244, 233, 207, .28); box-shadow: 0 8px 22px rgba(20, 10, 4, .35);
+    opacity: 0; transition: opacity .35s ease, transform .35s ease;
+  }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  #floaters { position: absolute; inset: 0; overflow: hidden; }
+  .floater {
+    position: absolute; transform: translate(-50%, -50%); font: 700 22px/1 var(--serif); color: #fff7e6;
+    text-shadow: 0 1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink), 0 3px 6px rgba(30, 16, 8, .5);
+    animation: rise .9s cubic-bezier(.2, .8, .3, 1) forwards; will-change: transform, opacity;
+  }
+  .floater.big { font-size: 30px; color: var(--gold); }
+  .floater.heal { color: #ffd0dc; }
+  .floater.warn { font-size: 24px; color: #ff9a7a; letter-spacing: .08em; }
+  @keyframes rise {
+    0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); }
+    18% { opacity: 1; transform: translate(-50%, -90%) scale(1.18); }
+    100% { opacity: 0; transform: translate(-50%, -260%) scale(1); }
+  }
+  #damage { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(184, 57, 46, 0) 45%, rgba(143, 42, 34, .55) 100%); }
+  #damage.on { animation: hurt .5s ease-out; }
+  @keyframes hurt { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+  /* ---------- help line ---------- */
+  #help {
+    position: absolute; left: 0; right: 0; bottom: 16px; padding: 0 16px; text-align: center;
+    font-size: 14px; letter-spacing: .05em; color: rgba(251, 246, 234, .9); text-shadow: 0 1px 3px rgba(30, 16, 8, .95), 0 0 12px rgba(30, 16, 8, .6);
+    opacity: 0; transition: opacity .8s ease;
+  }
+  #help.on { opacity: 1; }
+  #help span { margin: 0 .55em; white-space: nowrap; }
+  #help b { font-weight: 600; color: var(--gold); }
+
+  /* ---------- cards ---------- */
+  .veil { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility .5s; }
+  .veil.on { opacity: 1; visibility: visible; }
+  #title { justify-content: flex-end; padding-bottom: 7vh; background: linear-gradient(180deg, rgba(42, 29, 21, .42) 0%, rgba(42, 29, 21, 0) 22%, rgba(42, 29, 21, 0) 46%, rgba(42, 29, 21, .78) 100%); }
+  #title h1 {
+    margin: 0; font-size: clamp(40px, 6.4vw, 84px); font-weight: 600; letter-spacing: .12em; color: var(--cream);
+    text-shadow: 0 2px 0 var(--ink-soft), 3px 5px 0 rgba(58, 42, 32, .55), 0 14px 30px rgba(20, 10, 4, .6);
+  }
+  #title h1 small { display: block; margin-top: 6px; font-size: .2em; font-weight: 400; letter-spacing: .52em; text-indent: .52em; color: var(--gold); text-shadow: 0 1px 3px rgba(20, 10, 4, .9); }
+  #title p { margin: 10px 0 0; font-size: clamp(14px, 1.4vw, 18px); letter-spacing: .2em; color: rgba(251, 246, 234, .92); text-shadow: 0 1px 3px rgba(20, 10, 4, .95); }
+  #title .go {
+    margin-top: 16px; padding: 10px 28px 11px; font: 600 clamp(17px, 1.7vw, 21px)/1 var(--serif); letter-spacing: .2em; color: var(--ink);
+    background: linear-gradient(180deg, #fbf3df, #efe0bd); border: 1px solid rgba(90, 58, 40, .45); box-shadow: 2px 4px 0 rgba(58, 42, 32, .4), 0 12px 26px rgba(20, 10, 4, .4);
+    animation: bob 1.9s ease-in-out infinite;
+  }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  #title .keys { margin-top: 14px; max-width: 880px; padding: 0 20px; font-size: 13px; line-height: 2; letter-spacing: .06em; color: rgba(251, 246, 234, .88); text-shadow: 0 1px 3px rgba(20, 10, 4, .95); }
+  #title .keys span { margin: 0 .6em; white-space: nowrap; }
+
+  #card { background: rgba(42, 29, 21, .46); }
+  #card .sheet {
+    position: relative; min-width: min(440px, 86vw); max-width: 90vw; padding: 30px 44px 28px; text-align: center;
+    background: linear-gradient(180deg, #fbf3df, #efe0bd); border: 1px solid rgba(90, 58, 40, .4);
+    box-shadow: 0 1px 0 #fff inset, 4px 6px 0 rgba(58, 42, 32, .38), 0 26px 60px rgba(20, 10, 4, .5);
+    transform: rotate(-.8deg) scale(.94); transition: transform .45s cubic-bezier(.2, 1.3, .4, 1);
+  }
+  #card.on .sheet { transform: rotate(-.8deg) scale(1); }
+  #card h2 { margin: 0 0 12px; font-size: 34px; font-weight: 600; letter-spacing: .18em; text-indent: .18em; }
+  #card p { margin: 0; font-size: 16px; line-height: 1.9; color: var(--ink-soft); }
+  #card p b { color: var(--red); font-weight: 600; }
+  #cardHint { margin-top: 16px; font-size: 14px; letter-spacing: .1em; color: var(--ink-soft); }
+
+  /* ---------- map ---------- */
+  #map { background: rgba(42, 29, 21, .5); }
+  #map .frame { position: relative; padding: 14px 14px 12px; background: linear-gradient(180deg, #fbf3df, #efe0bd); border: 1px solid rgba(90, 58, 40, .4); box-shadow: 4px 6px 0 rgba(58, 42, 32, .38), 0 26px 60px rgba(20, 10, 4, .5); transform: rotate(.6deg); }
+  #map canvas { display: block; width: min(74vh, 78vw); height: min(74vh, 78vw); }
+  #map figcaption { margin-top: 10px; font-size: 14px; letter-spacing: .1em; text-align: center; color: var(--ink-soft); }
+  #map figcaption i { display: inline-block; width: 9px; height: 9px; margin: 0 4px 0 12px; border-radius: 50%; vertical-align: baseline; border: 1px solid var(--ink-soft); }
+  #map figcaption .lit { background: var(--gold); border-color: #8f2a22; }
+  #map figcaption .dark { background: #fbf6ea; }
+  #map figcaption .foe { background: var(--red); }
+
+  @media (max-width: 720px) {
+    .tag { font-size: 14px; padding: 5px 10px 6px; }
+    #hudHearts i { width: 19px; height: 17px; }
+    #hudLanterns { top: 54px; }
+    #help { font-size: 12px; bottom: 10px; }
+    #help .wide { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0"></canvas>
+
+<div id="ui">
+  <div id="damage"></div>
+  <div id="floaters"></div>
+
+  <div id="hud">
+    <div id="hudHearts" class="tag"><span id="hearts" style="display:flex;gap:5px"></span></div>
+    <div id="hudLanterns" class="tag"><span id="lanterns" style="display:flex;align-items:center;gap:6px"></span></div>
+    <div id="hudWave" class="tag"><span id="wave" style="display:block"></span></div>
+    <div id="hudScore" class="tag"><span id="score" style="display:block"></span></div>
+    <div id="boss"><div id="bossName">The Ink King</div><div id="bossBar"><div id="bossFill"></div></div></div>
+  </div>
+  <div id="toast"></div>
+  <div id="prompt"></div>
+
+  <div id="help">
+    <span><b>WASD</b> 走</span><span><b>Shift</b> 跑</span><span><b>鼠标左键 / J</b> 挥杖</span><span><b>空格</b> 翻滚</span><span><b>右键 / Q</b> 纸飞机</span><span><b>E</b> 挂灯笼</span><span class="wide"><b>Tab</b> 地图</span><span class="wide"><b>N</b> 昼夜</span><span class="wide"><b>V</b> 视角</span><span class="wide"><b>M</b> 音乐</span>
+  </div>
+
+  <div id="map" class="veil">
+    <figure class="frame" style="margin:0">
+      <canvas id="mapCanvas" width="640" height="640"></canvas>
+      <figcaption><i class="lit"></i>已点亮<i class="dark"></i>灯柱<i class="foe"></i>墨怪　·　<b>Tab</b> 收起</figcaption>
+    </figure>
+  </div>
+
+  <div id="card" class="veil">
+    <div class="sheet">
+      <h2 id="cardTitle"></h2>
+      <p id="cardText"></p>
+      <div id="cardHint"></div>
+    </div>
+  </div>
+
+  <div id="title" class="veil on">
+    <h1>纸径<small>PAPERTRAIL QUEST</small></h1>
+    <p>一本会翻开的立体书 · 提灯的旅人 · 墨怪</p>
+    <div class="go">点击 / 回车　翻开</div>
+    <div class="keys">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走</span><span><kbd>Shift</kbd> 跑</span><span><kbd>C</kbd> 慢走</span>
+      <span><kbd>左键</kbd>/<kbd>J</kbd> 挥杖</span><span><kbd>空格</kbd> 翻滚</span><span><kbd>右键</kbd>/<kbd>Q</kbd> 纸飞机</span>
+      <span><kbd>E</kbd> 挂灯笼 / 交谈</span><span><kbd>Tab</kbd> 地图</span><span><kbd>N</kbd> 昼夜</span><span><kbd>V</kbd> 视角</span><span><kbd>M</kbd> 音乐</span>
+    </div>
+  </div>
+</div>
+
+<div id="lost"></div>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
